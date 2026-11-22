@@ -4033,9 +4033,9 @@ def complex_film(device):
                     st.session_state.a_button = 'secondary'
                 st.session_state.first_load_a = False
 
-            if skor>=80:
+            if skor>=90:
                 edited_info = 'Goat'
-            elif skor >= 70:
+            elif skor >= 80:
                 edited_info = 'Great'
             elif skor >= 50:
                 edited_info = 'Decent'
