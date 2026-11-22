@@ -13,6 +13,84 @@ from st_copy import copy_button
 from bs4 import BeautifulSoup
 from streamlit_float import *
 
+# ---------- Pengaturan skor ----------
+SIZE = 100
+LAYOUT = "samping"
+
+RING_W      = max(3, round(SIZE * 0.08))
+FONT_SKOR   = round(SIZE * 0.30)
+FONT_LABEL  = max(8, round(SIZE * 0.11))
+BAR_H       = max(3, round(SIZE * 0.06))
+GAP         = round(SIZE * 0.18)
+BAR_W       = round(SIZE * 1.5)
+BAR_SPACE   = round(SIZE * 0.07)
+
+WEIGHTS = {"Acting": 1.0, "Scene": 1.0, "Story": 1.0}
+
+def parse_score(score_text):
+    """'80/70/90' -> (scene, story, acting). Return None kalau format tidak valid."""
+    try:
+        parts = [float(x.strip()) for x in str(score_text).split('/')]
+        if len(parts) != 3:
+            return None
+        return tuple(max(0, min(100, p)) for p in parts)
+    except (ValueError, TypeError):
+        return None
+
+def hitung_skor(acting, scene, story):
+    nilai = {"Acting": acting, "Scene": scene, "Story": story}
+    total_bobot = sum(WEIGHTS.values())
+    return sum(nilai[k] * WEIGHTS[k] for k in nilai) / total_bobot
+
+def kategori(skor):
+    if skor >= 90:
+        return "Goat"
+    elif skor >= 80:
+        return "Great"
+    elif skor >= 50:
+        return "Decent"
+    elif skor > 0:
+        return "Bad"
+    return "Unrated"
+
+WARNA = {"Goat": "#9b59b6", "Great": "#5DADE2", "Decent": "#2ECC71", "Bad": "#E67E22", "Unrated": "#7f8c8d"}
+EMOJI = {"Goat": "🐐", "Great": "🔥", "Decent": "😐", "Bad": "👎", "Unrated": "⚪"}
+
+def rating_card(skor, scene, story, acting):
+    hasil = kategori(skor)
+    warna = WARNA[hasil]
+
+    def bar(label, nilai):
+        return (
+            f'<div style="margin-bottom:{BAR_SPACE}px;">'
+            f'<div style="display:flex;justify-content:space-between;font-size:{FONT_LABEL}px;opacity:.8;margin-bottom:2px;">'
+            f'<span>{label}</span><span>{nilai:.0f}</span></div>'
+            f'<div style="height:{BAR_H}px;border-radius:{BAR_H}px;background:rgba(128,128,128,.25);overflow:hidden;">'
+            f'<div style="width:{nilai}%;height:100%;border-radius:{BAR_H}px;background:{warna};"></div>'
+            '</div></div>'
+        )
+
+    arah = "row;align-items:center" if LAYOUT == "samping" else "column;align-items:flex-start"
+    mask = f'radial-gradient(farthest-side,transparent calc(100% - {RING_W}px),#000 calc(100% - {RING_W}px))'
+
+    html = (
+        f'<div style="display:flex;flex-direction:{arah};gap:{GAP}px;">'
+        f'<div style="position:relative;width:{SIZE}px;height:{SIZE}px;flex-shrink:0;">'
+        f'<div style="width:{SIZE}px;height:{SIZE}px;border-radius:50%;'
+        f'background:conic-gradient({warna} {skor*3.6}deg, rgba(128,128,128,.25) 0);'
+        f'-webkit-mask:{mask};mask:{mask};"></div>'
+        '<div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1;">'
+        f'<span style="font-size:{FONT_SKOR}px;font-weight:700;">{skor:.0f}</span>'
+        f'<span style="font-size:{FONT_LABEL}px;opacity:.7;margin-top:{round(SIZE*0.04)}px;">{EMOJI[hasil]} {hasil}</span>'
+        '</div></div>'
+        f'<div style="width:{BAR_W}px;max-width:100%;">'
+        + bar("🎞️ Scene", scene)
+        + bar("📖 Story", story)
+        + bar("🎭 Acting", acting)
+        + '</div></div>'
+    )
+    st.markdown(html, unsafe_allow_html=True)
+
 radial_menu = st.components.v2.component(
     name="radial_menu",
     html="""
@@ -258,6 +336,12 @@ radial_menu = st.components.v2.component(
     """,
     )
 
+def set_score_visibility():
+    if st.session_state.show_score:
+        st.session_state.show_score = False
+    else:
+        st.session_state.show_score = True
+
 @st.cache_resource
 def get_gsheet_client():
     scope = [
@@ -366,10 +450,11 @@ SIZE_OPTS = [
 ]
 
 INFO_OPTS = [
-    "🔴 Not Watched",
-    "🟢 Watched",
+    "🟣 Goat",
     "🔵 Great",
-    "🟣 Goat"
+    "🟢 Decent",
+    "🟠 Bad",
+    "🔴 Not Watched"
 ]
 
 PASS_OPTS = [
@@ -447,7 +532,7 @@ def init_dataframe_film():
         if df.empty:
             df = pd.DataFrame(columns=[
                 'Actress', 'Code', 'Title', 'Release Date', 'Picture', 'Tags', 'Info',
-                'Release Status', 'Link', 'Preview Picture', 'A-Detector'
+                'Release Status', 'Link', 'Preview Picture', 'A-Detector', 'Score'
             ])
         
         st.session_state.film_df = df
@@ -517,7 +602,7 @@ def reset_search_by():
     reset_page()
 
 def reset_status_filter():
-    st.session_state.status_pills = ["Not Watched", "Watched", "Great", "Goat"]
+    st.session_state.status_pills = ["Goat", "Great", "Decent", "Bad", "Not Watched"]
     reset_page()
     
 
@@ -640,7 +725,7 @@ def display_film_card(df, tag_df):
             st.button('Clear', on_click=reset_search_by)
 
         with st.container(horizontal=True, vertical_alignment='bottom'):
-            info_filter = st.pills('📊 Status Filter:', options=df['Info'].unique().tolist() if 'Info' in df.columns else [], default=['Not Watched', 'Watched', 'Great', 'Goat'], selection_mode='multi', on_change=reset_page, key='status_pills')
+            info_filter = st.pills('📊 Status Filter:', options=['Not Watched', 'Great', 'Goat', 'Bad', 'Decent'], default=['Not Watched', 'Great', 'Goat', 'Bad', 'Decent'], selection_mode='multi', on_change=reset_page, key='status_pills')
             st.button('🔃', on_click=reset_status_filter)
         with st.container(horizontal=True, vertical_alignment='bottom'):
             tags_filter = st.multiselect("Tags:", options=TAGS_OPTS, on_change=reset_page, key='tag_bar')
@@ -724,7 +809,7 @@ def display_film_card(df, tag_df):
             st.session_state.search_filter = search_name
             st.session_state.filter_pop = True
 
-        if st.session_state.info_filter == [] and set(info_filter) != set(['Not Watched', 'Watched', 'Great', 'Goat']):
+        if st.session_state.info_filter == [] and set(info_filter) != set(['Not Watched', 'Decent', 'Bad', 'Great', 'Goat']):
             st.session_state.info_filter = info_filter
             st.session_state.filter_pop = True
         elif st.session_state.info_filter != [] and set(info_filter) != set(st.session_state.info_filter):
@@ -888,81 +973,6 @@ def display_film_card(df, tag_df):
         img_card_width = 106
         actress_width = 76
         
-    # Tampilkan statistik filter
-    watched_count = len(filtered_df[filtered_df['Info'] == 'Watched']) if 'Info' in filtered_df.columns else 0
-    goat_count = len(filtered_df[filtered_df['Info'] == 'Goat']) if 'Info' in filtered_df.columns else 0
-    great_count = len(filtered_df[filtered_df['Info'] == 'Great']) if 'Info' in filtered_df.columns else 0
-    
-    st.markdown("---")
-    st.markdown(
-        f"<div style='text-align:center; font-weight:600; font-size:25px; padding-bottom:15px'>Film Information</div>",
-        unsafe_allow_html=True
-    )
-    st.markdown(
-        f"""
-        <div style="
-            border: 1px solid rgba(49, 51, 63, 1);
-            border-radius: 10px;
-            padding: 12px;
-            text-align: center;
-        ">
-            <div style="font-size: 14px; color: gray;">
-                🎬 Total Film
-            </div>
-            <div style="font-size: 28px; font-weight: bold;">
-                {len(filtered_df):,}
-            </div>
-        </div>
-        """,
-        unsafe_allow_html=True
-    )
-    st.space('small')
-    def stat_cards(items):
-        cards = ""
-        for label, value, rgb in items:
-            cards += f"""<div class="stat-card" style="border-color: rgba({rgb}, .5);">
-                <div class="stat-label" style="color: rgba({rgb}, .7);">{label}</div>
-                <div class="stat-value" style="color: rgba({rgb}, 1);">{value:,}</div>
-            </div>"""
-
-        st.markdown(f"""
-        <style>
-        .stat-row {{
-            display: grid;
-            grid-template-columns: repeat({len(items)}, minmax(0, 1fr));
-            gap: clamp(6px, 2vw, 16px);
-        }}
-        .stat-card {{
-            border: 1px solid;
-            border-radius: 10px;
-            padding: clamp(6px, 2vw, 12px);
-            text-align: center;
-            min-width: 0;
-        }}
-        .stat-label {{
-            font-size: clamp(11px, 3vw, 14px);
-            white-space: nowrap;
-            overflow: hidden;
-            text-overflow: ellipsis;
-        }}
-        .stat-value {{
-            font-size: clamp(18px, 5.5vw, 28px);
-            font-weight: bold;
-            line-height: 1.2;
-        }}
-        </style>
-        <div class="stat-row">{cards}</div>
-        """, unsafe_allow_html=True)
-
-
-    stat_cards([
-        ("🟢 Watched", watched_count, "52, 199, 89"),
-        ("🔵 Great",   great_count,   "0, 122, 255"),
-        ("🟣 Goat",    goat_count,    "168, 85, 247"),
-    ])
-    st.space('small')
-    st.write(f':blue-background[ℹ️ Search : {st.session_state.search_bar if st.session_state.search_bar else "-"}]')
-    st.write(f':blue-background[ℹ️ Tags : {", ".join(st.session_state.tag_bar) if st.session_state.tag_bar else "-"}]')
     st.markdown("---")
     
     if filtered_df.empty:
@@ -1140,14 +1150,31 @@ def display_film_card(df, tag_df):
     st.markdown('---')
 
 STATUS_COLORS = {
-    'Watched': '#4CAF50',
+    'Decent': '#4CAF50',
     'Not Watched': '#F44336',
-    'Drop': '#9E9E9E',
+    'Bad': '#E67E22',
     'Goat': '#9b59b6',
 }
 
 CARD_CSS = """
 <style>
+.fc-score{
+    position:absolute; top:8px; left:8px;
+    width:28px; height:28px;
+    display:flex; align-items:center; justify-content:center;
+    border-radius:50%;
+    background:rgba(0,0,0,.45);
+    backdrop-filter:blur(4px);
+    color:#fff; font-size:11px; font-weight:700; line-height:1;
+}
+.fc-score::before{
+    content:""; position:absolute; inset:0; border-radius:50%;
+    background:conic-gradient(var(--c) var(--p), rgba(255,255,255,.3) 0);
+    -webkit-mask:radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 3px));
+    mask:radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 3px));
+}
+.fc-score span{ position:relative; }
+
 .fc-card {
     position: relative;
     overflow: hidden;
@@ -1227,10 +1254,23 @@ def build_card_html(actress, img_card_height, img_card_width):
     elif 'Want to Watch' in tags:
         tag_html = '<div class="fc-tag">👁️</div>'
 
-    # jangan ada baris kosong / indentasi dalam, biar tidak dianggap markdown code block
+    # skor (pojok kiri atas), warna mengikuti tier
+    score_html = ''
+    if st.session_state.show_score:
+        parsed = parse_score(actress['Score'])
+        if parsed:
+            scene, story, acting = parsed
+            nilai = int(hitung_skor(acting, scene, story) + 0.5)
+            color = WARNA.get(actress['Info'], WARNA['Unrated'])
+            score_html = (
+                f'<div class="fc-score" style="--p:{nilai * 3.6}deg;--c:{color};">'
+                f'<span>{nilai if actress["Info"] != "Not Watched" else "--"}</span></div>'
+            )
+
     return (
         f'<div class="fc-card" style="width:{img_card_width}px;height:{img_card_height}px;">'
         f'<img src="{actress["Picture"]}">'
+        f'{score_html}'
         f'{tag_html}'
         f'<div class="fc-overlay">'
         f'<span class="fc-date">{release_date}</span>'
@@ -1626,7 +1666,8 @@ def display_film_calender(df):
                     status,
                     data['Link'],
                     '--',
-                    bool(data['A-Detector'])
+                    bool(data['A-Detector']),
+                    '0/0/0'
                 ])
         
         new_row_df = pd.DataFrame(new_rows, columns=df.columns)
@@ -1961,14 +2002,16 @@ def display_film_grid(df, tag_df):
         if filters == 'Watched':
             filtered_df = df[df['Info'] != 'Not Watched'].copy()
             filtered_df['badge_icon'] = filtered_df['Info'].map({
-                'Watched': '🟢',
+                'Decent': '🟢',
                 'Great': '🔵',
-                'Goat': '🟣'
+                'Goat': '🟣',
+                'Bad': '🟠'
             }).fillna('⚪')
             filtered_df['badge_color'] = filtered_df['Info'].map({
                 'Watched': 'green',
                 'Great': 'blue',
-                'Goat': 'violet'
+                'Goat': 'violet',
+                'Bad': 'orange'
             }).fillna('⚪')
         elif filters == 'Not Watched':
             filtered_df = df[df['Info'] == 'Not Watched'].copy()
@@ -2542,7 +2585,7 @@ def display_scrap_manual():
                     df.loc[index] = st.session_state.scrap_new
                     
                     row = index[0] + 2
-                    film_worksheet().update(f'A{row}:K{row}', [st.session_state.scrap_new])
+                    film_worksheet().update(f'A{row}:L{row}', [st.session_state.scrap_new])
                     st.toast('ℹ️ Existing Film')
                 else:
                     film_worksheet().append_row(st.session_state.scrap_new)
@@ -2689,11 +2732,13 @@ def display_scrap_manual():
                         input_info = match_film_data["Info"].iloc[0]
                 
                         a_index = match_film_data["A-Detector"].iloc[0]
+                        rating_val = match_film_data["Score"].iloc[0]
                     else:
                         st.write(':blue-background[ℹ️ New Film!]')
                         input_info = "Not Watched"
                         tags = 'No Tags'
                         a_index = False
+                        rating_val = '0/0/0'
                     
                     st.space('small')
                     input_a = st.toggle('✨ A-Detector', value=a_index)
@@ -2800,7 +2845,8 @@ def display_scrap_manual():
                         release_status,
                         film_ref,
                         img_srcs,
-                        input_a
+                        input_a,
+                        rating_val
                     ]
 
                     st.session_state.actress_new = casts
@@ -3310,7 +3356,7 @@ def complex_home():
             with st.container(horizontal=True):
                 with st.container(key='Film Info 1', horizontal=False):
                     st.metric('Film Count', len(df_film))
-                    st.metric('Watched', len(df_film[(df_film['Info'] == 'Watched') | (df_film['Info'] == 'Great')]))
+                    st.metric('Watched', len(df_film[(df_film['Info'] == 'Decent') | (df_film['Info'] == 'Great')]))
                 with st.container(key='Film Info 2', horizontal=False):
                     st.metric('Not Watched', len(df_film[df_film['Info'] == 'Not Watched']))
                     st.metric('Goat', len(df_film[df_film['Info'] == 'Goat']))
@@ -3399,6 +3445,10 @@ def complex_film(device):
         st.session_state.simple_edit = False
     if 'first_load_a' not in st.session_state:
         st.session_state.first_load_a = True
+    if 'rating_film' not in st.session_state:
+        st.session_state.rating_film = False
+    if 'show_score' not in st.session_state:
+        st.session_state.show_score = True
 
     if st.session_state.scroll_to_top:
         scroll_to_here(0,key='top')  # Scroll to the top of the page
@@ -3522,8 +3572,8 @@ def complex_film(device):
 
             with st.container(horizontal=True):
                 # Tombol navigasi
-                st.button('⬅️ Previous', disabled=(st.session_state.prev_pic == 0), args=(st.session_state.prev_pic - 1, count), on_click=set_prev_pic, width='stretch')
-                st.button('➡️ Next', disabled=(st.session_state.prev_pic == count-1), args=(st.session_state.prev_pic + 1, count), on_click=set_prev_pic, width='stretch')
+                st.button('⏪', disabled=(st.session_state.prev_pic == 0), args=(st.session_state.prev_pic - 1, count), on_click=set_prev_pic, width='stretch')
+                st.button('⏩', disabled=(st.session_state.prev_pic == count-1), args=(st.session_state.prev_pic + 1, count), on_click=set_prev_pic, width='stretch')
         else:
             with st.container(horizontal_alignment='center'):
                 st.image(film['Picture'], width=200)
@@ -3535,13 +3585,6 @@ def complex_film(device):
             st.markdown('### Title ')
             if st.session_state.show_gallery:
                 if not st.session_state.simple_edit:
-                    info_options = {
-                        "Goat": "🟣",
-                        "Great": "🔵",
-                        "Watched": "🟢",
-                        "Not Watched": "🔴"
-                    }
-
                     a_options = {
                         "a_true": "✨",
                         "a_false": "🚫"
@@ -3564,13 +3607,6 @@ def complex_film(device):
                             "Want to Watch": "👁️",
                             "Not Both": "❌"
                         }
-
-                    info_result = radial_menu(
-                        data={"options": info_options, "selection": film['Info']},
-                        default={"selection": film['Info']},
-                        on_selection_change=lambda: None,
-                        key=f"info_menu_{filtered_index}",
-                    )
 
                     if film['A-Detector']:
                         a_select = 'a_true'
@@ -3606,18 +3642,6 @@ def complex_film(device):
                         on_selection_change=lambda: None,
                         key=f"flag_menu_{filtered_index}",
                     )
-
-                    if info_result.selection:
-                        if info_result.selection != film['Info']:
-                            row = filtered_index + 2
-                            film_worksheet().update(f'G{row}:G{row}', [[info_result.selection.title()]])
-                            df.at[filtered_index, 'Info'] = info_result.selection.title()   
-                            st.session_state.film_df = values_handling(df,'film')
-                            st.session_state.filtered_film_data = st.session_state.filtered_film_data.drop(columns=['release_date','filtered_date'], errors='ignore')
-                            st.session_state.filtered_film_data.at[filtered_index, 'Info'] = info_result.selection.title()
-                            st.toast(f'{info_options.get(info_result.selection, "")} {film["Code"]} is {info_result.selection.title()}!')
-                            time.sleep(.5)
-                            st.rerun()
 
                     if a_result.selection:
                         if a_result.selection == 'a_true':
@@ -3924,45 +3948,106 @@ def complex_film(device):
         st.markdown('### Release Date')
         st.write(release_date_text)
 
+        st.markdown('### Score')
+
+        parsed = parse_score(film['Score'])
+        if parsed:
+            scene, story, acting = parsed
+            if st.session_state.rating_film or st.session_state.simple_edit:
+                new_scene = st.slider("🎬 Scene", 0, 100, int(scene))
+                new_story = st.slider("📝 Story", 0, 100, int(story))
+                new_acting = st.slider("👩‍🎤 Acting", 0, 100, int(acting))
+                new_value = f'{new_scene}/{new_story}/{new_acting}'
+                skor = hitung_skor(new_acting, new_scene, new_story)
+                if not st.session_state.simple_edit:
+                    if skor>=90:
+                        edited_info = 'Goat'
+                    elif skor >= 80:
+                        edited_info = 'Great'
+                    elif skor >= 50:
+                        edited_info = 'Decent'
+                    elif skor > 0:
+                        edited_info = 'Bad'
+                    else:
+                        edited_info = 'Not Watched'
+                    with st.container(horizontal=True):
+                        if st.button('💾', key='save_rating', width='stretch'):
+                            df.at[filtered_index, 'Score'] = new_value
+                            df.at[filtered_index, 'Info'] = edited_info
+                            st.session_state.film_df = values_handling(df,'film')
+                            st.session_state.filtered_film_data = st.session_state.filtered_film_data.drop(columns=['release_date','filtered_date'], errors='ignore')
+                            st.session_state.filtered_film_data.at[filtered_index, 'Score'] = new_value
+                            st.session_state.filtered_film_data.at[filtered_index, 'Info'] = edited_info
+                            row = filtered_index + 2
+                            new_row = df.loc[filtered_index].tolist()
+                            new_row[-2] = bool(new_row[-2])
+                            film_worksheet().update(f'A{row}:L{row}', [new_row])
+                            st.session_state.rating_film = False
+                            st.toast(f'✨ {film["Code"]} is {new_value}!')
+                            time.sleep(.5)
+                            st.rerun()
+                        if st.button('❌', key='cancel_rating', width='stretch'):
+                            st.session_state.rating_film = False
+                            st.rerun()
+            else:
+                skor = hitung_skor(acting, scene, story)
+                if st.session_state.show_gallery:
+                    with st.container(horizontal=True):
+                        rating_card(skor, scene, story, acting)
+                        if st.button('✏️', key='rating_edit'):
+                            st.session_state.rating_film = True
+                            st.rerun()
+                else:
+                    rating_card(skor, scene, story, acting)
+
+        else:
+            st.caption('No score yet')
+        
         icons = ''
         colors = ''
         if film['Info'] == 'Goat':
             icons = '🟣'
             colors = 'violet'
-        elif film['Info'] == 'Watched':
+        elif film['Info'] == 'Decent':
             icons = '🟢'
             colors = 'green'
         elif film['Info'] == 'Great':
             icons = '🔵'
             colors = 'blue'
+        elif film['Info'] == 'Bad':
+            icons = '🟠'
+            colors = 'orange'
         else:
             icons = '🔴'
             colors = 'red'
 
         st.markdown('### Status')
         if st.session_state.simple_edit:
-            info_opt = [opt.split(' ',1)[1] for opt in INFO_OPTS]
-
-            with st.container(horizontal=True, vertical_alignment='bottom'): 
-                if 'a_button' not in st.session_state:
-                    st.session_state.a_button = None
-                
-                if st.session_state.first_load_a:
-                    if film['A-Detector']:
-                        st.session_state.a_button = 'primary'
-                    else:
-                        st.session_state.a_button = 'secondary'
-                    st.session_state.first_load_a = False
-
-
-                info_index = info_opt.index(film['Info']) if film['Info'] in info_opt else 0
-
-                edited_info = st.selectbox('Info', options=INFO_OPTS, index= info_index)
-                edited_info = edited_info.split(' ',1)[1]
-
-                st.button('✨', type=st.session_state.a_button, on_click=set_a_button_type)
+            if 'a_button' not in st.session_state:
+                st.session_state.a_button = None
             
-            if edited_info == 'Watched' or edited_info == 'Goat' or edited_info == 'Great':
+            if st.session_state.first_load_a:
+                if film['A-Detector']:
+                    st.session_state.a_button = 'primary'
+                else:
+                    st.session_state.a_button = 'secondary'
+                st.session_state.first_load_a = False
+
+            if skor>=80:
+                edited_info = 'Goat'
+            elif skor >= 70:
+                edited_info = 'Great'
+            elif skor >= 50:
+                edited_info = 'Decent'
+            elif skor > 0:
+                edited_info = 'Bad'
+            else:
+                edited_info = 'Not Watched'
+
+            st.write(edited_info)
+            st.button('✨', type=st.session_state.a_button, on_click=set_a_button_type, width='stretch')
+            
+            if edited_info == 'Decent' or edited_info == 'Goat' or edited_info == 'Bad' or edited_info == 'Great':
                 if 'Not Listed' not in selected_actress and 'Many' not in selected_actress:
                     new_review = []
                     actress_list = selected_actress
@@ -4048,6 +4133,7 @@ def complex_film(device):
                     df.at[filtered_index, 'Actress Name'] = edited_actress
                     df.at[filtered_index, 'Info'] = edited_info
                     df.at[filtered_index, 'Tags'] = edited_tags
+                    df.at[filtered_index, 'Score'] = new_value
                     if st.session_state.a_button == 'primary':
                         df.at[filtered_index, 'A-Detector'] = bool(True)
                     else:
@@ -4061,12 +4147,12 @@ def complex_film(device):
                                 actress_worksheet().update(f'A{int(review[0]+2)}', review[1])
 
                     new_row = df.loc[filtered_index].tolist()
-                    new_row[-1] = bool(new_row[-1])
+                    new_row[-2] = bool(new_row[-2])
                     st.session_state.filtered_film_data.iloc[st.session_state.filtered_data_position] = new_row 
 
                     row = filtered_index + 2
 
-                    film_worksheet().update(f'A{row}:K{row}', [new_row])
+                    film_worksheet().update(f'A{row}:L{row}', [new_row])
 
                     st.session_state.simple_edit = False
                     st.session_state.first_load_a = True
@@ -4239,7 +4325,7 @@ def complex_film(device):
         edited_info = st.selectbox('Info', options=INFO_OPTS, index= info_index)
         edited_info = edited_info.split(' ',1)[1]
 
-        if edited_info == 'Watched' or edited_info == 'Goat' or edited_info == 'Great':
+        if edited_info == 'Decent' or edited_info == 'Goat' or edited_info == 'Bad' or edited_info == 'Great':
             if 'Not Listed' not in selected_actress and 'Many' not in selected_actress:
                 new_review = []
                 actress_list = selected_actress
@@ -4407,7 +4493,7 @@ def complex_film(device):
                 st.session_state.film_df = values_handling(df,'film')
                 st.session_state.editing_film_index = None
                 st.toast("✅ Data Edited Successfully!")
-                film_worksheet().update(f"A{row}:K{row}", [new_values])
+                film_worksheet().update(f"A{row}:L{row}", [new_values])
                 time.sleep(.5)
                 st.rerun()
         
@@ -4666,7 +4752,7 @@ def complex_film(device):
                 end_row = 1 + len(new_df)-1
                 film_worksheet().clear()
                 data = [new_df.columns.tolist()] + new_df.values.tolist()
-                film_worksheet().update(f'A{start_row}:K{end_row}', data)
+                film_worksheet().update(f'A{start_row}:L{end_row}', data)
                 st.session_state.film_df = values_handling(new_df, 'Film')
                 st.toast('✅ Film deleted successfully!')
                 time.sleep(.5)
@@ -4686,7 +4772,9 @@ def complex_film(device):
         if st.session_state.film_layout not in 'Calendar':
             st.subheader('⚙️ Page Option')
             st.session_state.a_pass = st.text_input('🔑', width='stretch')
-            show_a = st.toggle('✨')
+            with st.container(horizontal=True):
+                st.toggle('💯', value=st.session_state.show_score, on_change=set_score_visibility)
+                show_a = st.toggle('✨')
             if st.session_state.a_pass == st.secrets.indicators.USER_1_DEL_PASS:
                 show_a = False
                 if st.session_state.del_index:
@@ -5376,9 +5464,12 @@ def complex_actress(device):
             elif film['Info'] == 'Great':
                 icons = '🔵'
                 colors = 'blue'
-            elif film['Info'] == 'Watched':
+            elif film['Info'] == 'Decent':
                 icons = '🟢'
                 colors = 'green'
+            elif film['Info'] == 'Bad':
+                icons = '🟠'
+                colors = 'orange'
             else:
                 icons = '🔴'
                 colors = 'red'
@@ -5466,7 +5557,7 @@ def complex_actress(device):
                 st.session_state.actress_film_data.iloc[pos] = filtered_new_values
                 st.session_state.actress_edit_film_index = None
                 st.toast("✅ Data Edited Successfully!")
-                film_worksheet().update(f"A{row}:K{row}", [new_values])
+                film_worksheet().update(f"A{row}:L{row}", [new_values])
                 time.sleep(.5)
                 st.rerun()
             if st.button('❌ Close Edit', width='stretch'):
@@ -5751,8 +5842,10 @@ def complex_actress(device):
                                 release = '🟣 '
                             elif film_watched_df['Info'].iloc[idx] == 'Great':
                                 release = '🔵 '
-                            elif film_watched_df['Info'].iloc[idx] == 'Watched':
+                            elif film_watched_df['Info'].iloc[idx] == 'Decent':
                                 release = '🟢 '
+                            elif film_watched_df['Info'].iloc[idx] == 'Bad':
+                                release = '🟠 '
 
                             if film_watched_df['Release Date'].iloc[idx] == '?':
                                 release += 'Unknown'
@@ -6698,7 +6791,7 @@ def complex_actress(device):
                     for idx in rows_to_display.index:
                         actress = df.iloc[idx]    
                         actress_film = film_df[film_df['Actress Name'].str.contains(actress['Name (Alphabet)'])]
-                        watched_film = film_df[(film_df['Actress Name'].str.contains(actress['Name (Alphabet)'])) & ((film_df['Info'] == 'Watched') | (film_df['Info'] == 'Great') | (film_df['Info'] == 'Goat'))]
+                        watched_film = film_df[(film_df['Actress Name'].str.contains(actress['Name (Alphabet)'])) & ((film_df['Info'] == 'Decent') | (film_df['Info'] == 'Bad') | (film_df['Info'] == 'Great') | (film_df['Info'] == 'Goat'))]
                         try:
                             with st.container(width='content', key=f'card_container_{idx}'):
                                 cat_url = actress['Picture'] if pd.notna(actress['Picture']) else ""
