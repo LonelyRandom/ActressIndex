@@ -2560,6 +2560,8 @@ def display_scrap_manual():
 
     st.markdown("<h1 style='text-align: center; margin-bottom: 30px;'>Scrap Manual</h1>", unsafe_allow_html=True)
     scrap_mode = st.pills('Scrap Mode', options=['New Film/Actress', 'Fill Film Actresses'], default=['New Film/Actress'])
+    if scrap_mode == 'Fill Film Actresses':
+        fill_type = st.pills('Fill Type', options=['Japanese', 'Western'], default=['Japanese'])
 
     st.text_area("HTML TEXT", placeholder="Paste your html here...", key='html_bar', on_change=reset_scrap)
     if st.button('Clear HTML', width='stretch', type='primary'):
@@ -3116,192 +3118,217 @@ def display_scrap_manual():
                 st.write(e)                    
         else:
             st.warning('⚠️ HTML Empty')
+
     else:
-        if 'fill_scrap' not in st.session_state:
-            st.session_state.fill_scrap = []
+        if fill_type == 'Japanese':
+            if 'fill_scrap' not in st.session_state:
+                st.session_state.fill_scrap = []
 
-        actress_list = []
-        st.session_state.actress_new = []
-        KANJI_ACTRESS_OPTS = sorted(
-            actress_df['Name (Kanji)']
-            .dropna()
-            .unique()
-            .tolist()
-        )
-        if 'show_scrap_gallery' not in st.session_state:
-            st.session_state.show_scrap_gallery = False
+            actress_list = []
+            st.session_state.actress_new = []
+            KANJI_ACTRESS_OPTS = sorted(
+                actress_df['Name (Kanji)']
+                .dropna()
+                .unique()
+                .tolist()
+            )
+            if 'show_scrap_gallery' not in st.session_state:
+                st.session_state.show_scrap_gallery = False
 
-        def reset_pic():
-            st.session_state.prev_pic = 0
+            def reset_pic():
+                st.session_state.prev_pic = 0
 
-        code = None
-        soup = BeautifulSoup(st.session_state.html_bar, "html.parser")
-        dt_code = soup.find("dt", string=lambda t: t and "品番(Code)" in t)
-        if dt_code:
-            dd_code = dt_code.find_next_sibling("dd")
-            code = dd_code.get_text(strip=True) if dd_code else None
+            code = None
+            soup = BeautifulSoup(st.session_state.html_bar, "html.parser")
+            dt_code = soup.find("dt", string=lambda t: t and "品番(Code)" in t)
+            if dt_code:
+                dd_code = dt_code.find_next_sibling("dd")
+                code = dd_code.get_text(strip=True) if dd_code else None
 
-        # --- Actress (出演女優) ---
-        actresses = []
-        dt_act = soup.find("dt", id="actresses")
-        if dt_act:
-            dd_act = dt_act.find_next_sibling("dd")
-            if dd_act:
-                for li in dd_act.select("li.entity-card"):
-                    a = li.select_one("a")                 # nama Jepang + link
-                    small = li.select_one("small")   
-                    img = li.select_one("img")    
-                    if a:
-                        actresses.append({
-                            "name": a.get_text(strip=True),
-                            "romaji": small.get_text(strip=True) if small else None,
-                            "image": img.get("src") if img else None
-                        })
+            # --- Actress (出演女優) ---
+            actresses = []
+            dt_act = soup.find("dt", id="actresses")
+            if dt_act:
+                dd_act = dt_act.find_next_sibling("dd")
+                if dd_act:
+                    for li in dd_act.select("li.entity-card"):
+                        a = li.select_one("a")                 # nama Jepang + link
+                        small = li.select_one("small")   
+                        img = li.select_one("img")    
+                        if a:
+                            actresses.append({
+                                "name": a.get_text(strip=True),
+                                "romaji": small.get_text(strip=True) if small else None,
+                                "image": img.get("src") if img else None
+                            })
 
-        if code:
-            st.session_state.fill_scrap = []
-            try:
-                code_match_df = df[df['Code'] == code].iloc[0]
-                index = df[df['Code'] == code].index
+            if code:
+                st.session_state.fill_scrap = []
+                try:
+                    code_match_df = df[df['Code'] == code].iloc[0]
+                    index = df[df['Code'] == code].index
 
-                if st.session_state.show_scrap_gallery:
-                    if 'prev_pic' not in st.session_state:  
-                        st.session_state.prev_pic = 0
+                    if st.session_state.show_scrap_gallery:
+                        if 'prev_pic' not in st.session_state:  
+                            st.session_state.prev_pic = 0
 
-                    pics = [code_match_df['Picture']]
-                    if code_match_df['Preview Picture'] != 'No Picture' and code_match_df['Preview Picture'] != '--':
-                        pics.extend(code_match_df['Preview Picture'].split(', '))
-                    count = len(pics)
+                        pics = [code_match_df['Picture']]
+                        if code_match_df['Preview Picture'] != 'No Picture' and code_match_df['Preview Picture'] != '--':
+                            pics.extend(code_match_df['Preview Picture'].split(', '))
+                        count = len(pics)
 
-                    st.markdown(
-                        """
-                        <style>
-                        div[data-testid="stVerticalBlock"] { padding-top: 0rem; padding-bottom: 0rem; }
+                        st.markdown(
+                            """
+                            <style>
+                            div[data-testid="stVerticalBlock"] { padding-top: 0rem; padding-bottom: 0rem; }
 
-                        .img-fit {
-                            margin-top: -13px; 
-                            padding-top: 0; 
-                            display: flex;             /* gunakan flexbox */
-                            justify-content: center;   /* horizontal center */
-                            align-items: center;       /* vertical center jika container tinggi ditentukan */
-                            background-color: #ffffff;
-                            border-radius: 5px;
-                            margin-bottom: 15px;
-                        }
+                            .img-fit {
+                                margin-top: -13px; 
+                                padding-top: 0; 
+                                display: flex;             /* gunakan flexbox */
+                                justify-content: center;   /* horizontal center */
+                                align-items: center;       /* vertical center jika container tinggi ditentukan */
+                                background-color: #ffffff;
+                                border-radius: 5px;
+                                margin-bottom: 15px;
+                            }
 
-                        .img-fit img {
-                            max-width: 100%;
-                            height: 350px;
-                            width: auto;
-                            object-fit: contain;
-                            display: none;  /* default hidden semua gambar */
-                        }
+                            .img-fit img {
+                                max-width: 100%;
+                                height: 350px;
+                                width: auto;
+                                object-fit: contain;
+                                display: none;  /* default hidden semua gambar */
+                            }
 
-                        .img-fit img.active {
-                            display: block; /* hanya gambar active yang terlihat */
-                        }
-                        </style>
-                        """,
-                        unsafe_allow_html=True
-                    )
+                            .img-fit img.active {
+                                display: block; /* hanya gambar active yang terlihat */
+                            }
+                            </style>
+                            """,
+                            unsafe_allow_html=True
+                        )
 
-                    # HTML untuk semua gambar, preload semuanya
-                    img_html = '<div class="img-fit">'
-                    for i, pic in enumerate(pics):
-                        active_class = 'active' if i == st.session_state.prev_pic else ''
-                        img_html += f'<img src="{pic}" class="{active_class}" id="img_{i}">'
-                    img_html += '</div>'
+                        # HTML untuk semua gambar, preload semuanya
+                        img_html = '<div class="img-fit">'
+                        for i, pic in enumerate(pics):
+                            active_class = 'active' if i == st.session_state.prev_pic else ''
+                            img_html += f'<img src="{pic}" class="{active_class}" id="img_{i}">'
+                        img_html += '</div>'
 
-                    st.markdown(img_html, unsafe_allow_html=True)
+                        st.markdown(img_html, unsafe_allow_html=True)
 
 
-                    with st.container(horizontal=True):
-                        # Tombol navigasi
-                        st.button('⬅️ Previous', disabled=(st.session_state.prev_pic == 0), args=(st.session_state.prev_pic - 1, count), on_click=set_prev_pic, width='stretch')
-                        st.button('➡️ Next', disabled=(st.session_state.prev_pic == count-1), args=(st.session_state.prev_pic + 1, count), on_click=set_prev_pic, width='stretch')
-                else:
-                    with st.container(horizontal_alignment='center'):
-                        st.image(code_match_df['Picture'], width=200)
-                
-                with st.container(horizontal_alignment='center'):
-                    st.toggle('Gallery', on_change=reset_pic, key='show_scrap_gallery')
-
-                st.divider()
-
-                st.write(f'Actress in database : **{code_match_df["Actress Name"]}**')
-
-                for actress in actresses:
-                    name_alpha = actress['romaji']
-                    check_kanji = actress['name'].replace('（',' ').replace('）','').split(' ')
-                    name_kanji = actress['name']
-
-                    last_name = name_alpha.split(' ')[1]
-                    first_name = name_alpha.split(' ')[0]
-
-                    database_name = last_name + ' ' + first_name
-
-                    if any(n.strip() in KANJI_ACTRESS_OPTS for n in check_kanji):
-                        match_actress = actress_df[actress_df['Name (Kanji)'].isin(check_kanji)]
-                        st.write(f'- :green[{match_actress["Name (Alphabet)"].iloc[0]} Found in database!]')
-                        st.image(match_actress['Picture'].iloc[0], width=80)
-                        st.session_state.fill_scrap.append(match_actress["Name (Alphabet)"].iloc[0])
+                        with st.container(horizontal=True):
+                            # Tombol navigasi
+                            st.button('⬅️ Previous', disabled=(st.session_state.prev_pic == 0), args=(st.session_state.prev_pic - 1, count), on_click=set_prev_pic, width='stretch')
+                            st.button('➡️ Next', disabled=(st.session_state.prev_pic == count-1), args=(st.session_state.prev_pic + 1, count), on_click=set_prev_pic, width='stretch')
                     else:
-                        st.write(f'- :red[{database_name} Not Found in database!]')
-                        if actress['image']:
-                            st.image(actress['image'], width=80)
+                        with st.container(horizontal_alignment='center'):
+                            st.image(code_match_df['Picture'], width=200)
+                    
+                    with st.container(horizontal_alignment='center'):
+                        st.toggle('Gallery', on_change=reset_pic, key='show_scrap_gallery')
+
+                    st.divider()
+
+                    st.write(f'Actress in database : **{code_match_df["Actress Name"]}**')
+
+                    for actress in actresses:
+                        name_alpha = actress['romaji']
+                        check_kanji = actress['name'].replace('（',' ').replace('）','').split(' ')
+                        name_kanji = actress['name']
+
+                        last_name = name_alpha.split(' ')[1]
+                        first_name = name_alpha.split(' ')[0]
+
+                        database_name = last_name + ' ' + first_name
+
+                        if any(n.strip() in KANJI_ACTRESS_OPTS for n in check_kanji):
+                            match_actress = actress_df[actress_df['Name (Kanji)'].isin(check_kanji)]
+                            st.write(f'- :green[{match_actress["Name (Alphabet)"].iloc[0]} Found in database!]')
+                            st.image(match_actress['Picture'].iloc[0], width=80)
+                            st.session_state.fill_scrap.append(match_actress["Name (Alphabet)"].iloc[0])
                         else:
-                            st.image(st.secrets.indicators.PLACEHOLDER_IMG, width=80)
-                        st.session_state.actress_new.append({
-                            'romaji' : name_kanji,
-                            'name' : database_name,
-                            'picture' : actress['image'] if actress['image'] else st.secrets.indicators.PLACEHOLDER_IMG
-                        })
-                        st.session_state.fill_scrap.append(database_name)
+                            st.write(f'- :red[{database_name} Not Found in database!]')
+                            if actress['image']:
+                                st.image(actress['image'], width=80)
+                            else:
+                                st.image(st.secrets.indicators.PLACEHOLDER_IMG, width=80)
+                            st.session_state.actress_new.append({
+                                'romaji' : name_kanji,
+                                'name' : database_name,
+                                'picture' : actress['image'] if actress['image'] else st.secrets.indicators.PLACEHOLDER_IMG
+                            })
+                            st.session_state.fill_scrap.append(database_name)
 
-            except Exception as e:
-                st.warning('Film not found in database!', e)
+                except Exception as e:
+                    st.warning('Film not found in database!', e)
 
-        if st.session_state.save_scrap:
-            if st.session_state.actress_new:
-                actress_new_row = []
-                for actress in st.session_state.actress_new:
-                    actress_new_row.append([
-                        'Not Checked',
-                        actress['picture'],
-                        actress['name'],
-                        actress['romaji'],
-                        '?',
-                        '?',
-                        '?',
-                        '?',
-                        '? cm',
-                        '--',
-                        '?',
-                        '?',
-                        '?',
-                        'Active',
-                        '--'
-                    ])
-                actress_worksheet().append_rows(actress_new_row)
-                new_df = pd.DataFrame(actress_new_row, columns=actress_df.columns)
-                final_df = pd.concat([actress_df, new_df], ignore_index=True)
-                st.session_state.actress_df = final_df
+            if st.session_state.save_scrap:
+                if st.session_state.actress_new:
+                    actress_new_row = []
+                    for actress in st.session_state.actress_new:
+                        actress_new_row.append([
+                            'Not Checked',
+                            actress['picture'],
+                            actress['name'],
+                            actress['romaji'],
+                            '?',
+                            '?',
+                            '?',
+                            '?',
+                            '? cm',
+                            '--',
+                            '?',
+                            '?',
+                            '?',
+                            'Active',
+                            '--'
+                        ])
+                    actress_worksheet().append_rows(actress_new_row)
+                    new_df = pd.DataFrame(actress_new_row, columns=actress_df.columns)
+                    final_df = pd.concat([actress_df, new_df], ignore_index=True)
+                    st.session_state.actress_df = final_df
 
-            if st.session_state.fill_scrap:
-                actress_list = ', '.join(st.session_state.fill_scrap)
-                match_df_index = df[df['Code'] == code].index[0]
-                row = 2 + match_df_index
-                film_worksheet().update(f'A{row}:A{row}', [[actress_list]])
-                df.at[match_df_index, 'Actress Name'] = actress_list   
-                st.session_state.film_df = values_handling(df,'film')
-                st.session_state.filtered_film_data = st.session_state.filtered_film_data.drop(columns=['release_date','filtered_date'], errors='ignore')
-                st.session_state.filtered_film_data.at[match_df_index, 'Actress Name'] = actress_list
+                if st.session_state.fill_scrap:
+                    actress_list = ', '.join(st.session_state.fill_scrap)
+                    match_df_index = df[df['Code'] == code].index[0]
+                    row = 2 + match_df_index
+                    film_worksheet().update(f'A{row}:A{row}', [[actress_list]])
+                    df.at[match_df_index, 'Actress Name'] = actress_list   
+                    st.session_state.film_df = values_handling(df,'film')
+                    st.session_state.filtered_film_data = st.session_state.filtered_film_data.drop(columns=['release_date','filtered_date'], errors='ignore')
+                    st.session_state.filtered_film_data.at[match_df_index, 'Actress Name'] = actress_list
 
-            st.session_state.html_reset = True
-            st.toast("✅ Scrap Saved Successfully!")
-            time.sleep(.5)
-            st.rerun()
+                st.session_state.html_reset = True
+                st.toast("✅ Scrap Saved Successfully!")
+                time.sleep(.5)
+                st.rerun()
 
+        else:
+            if st.session_state.html_bar:
+                mask = df["Tags"].fillna("").str.contains("Western", case=False, regex=False)
+                options = df.loc[mask, "Title"].dropna().unique()
+
+                film_title = st.selectbox("Pilih Title", options)
+                soup = BeautifulSoup(st.session_state.html_bar, "html.parser")
+                imgs = soup.select(".photo-grid .photo-thumb img.content-grid-image")
+                urls = [img["src"] for img in imgs if img.get("src")]
+                for url in urls:
+                    st.image(url)
+
+                if st.session_state.save_scrap:
+                    film_data = df[df['Title'] == film_title]
+                    row = film_data.index[0] + 2
+                    film_worksheet().update(f'J{row}:J{row}', [[', '.join(urls)]])
+                    df.at[film_data.index[0], 'Preview Picture'] = ', '.join(urls)
+                    st.session_state.film_df = values_handling(df,'film')
+                    st.session_state.html_reset = True
+                    st.toast("✅ Scrap Saved Successfully!")
+                    time.sleep(.5)
+                    st.rerun()
+            
 
 
 def set_tags():
@@ -3449,6 +3476,7 @@ def complex_film(device):
         st.session_state.rating_film = False
     if 'show_score' not in st.session_state:
         st.session_state.show_score = True
+    
 
     if st.session_state.scroll_to_top:
         scroll_to_here(0,key='top')  # Scroll to the top of the page
@@ -3504,6 +3532,9 @@ def complex_film(device):
 
         film = filtered_data.iloc[pos]
         idx = filtered_data.index[pos]
+
+        if 'flag' not in st.session_state:
+            st.session_state.flag = film['Info']
         st.markdown(f"<h1 style='text-align: center;'>{film['Code']}</h1>", unsafe_allow_html=True)
         with st.container(horizontal=True):
             st.button('◀', width='stretch', disabled=(st.session_state.filtered_data_position==0), on_click=set_film_data, args=(st.session_state.filtered_data_position-1,len(filtered_data)))
@@ -3582,7 +3613,7 @@ def complex_film(device):
             st.toggle('Gallery', on_change=reset_pic, key='show_gallery')
 
         with st.container(horizontal=True):
-            st.markdown('### Title ')
+            st.markdown('### Title')
             if st.session_state.show_gallery:
                 if not st.session_state.simple_edit:
                     a_options = {
@@ -3731,7 +3762,23 @@ def complex_film(device):
                             time.sleep(.5)
                             st.rerun()
                     
-        st.write(film['Title'])
+        if film["Info"] == 'Goat':
+            icon = '🟣'
+        elif film["Info"] == 'Great':
+            icon = '🔵'
+        elif film["Info"] == 'Decent':
+            icon = '🟢'
+        elif film["Info"] == 'Bad':
+            icon = '🟠'
+        elif film["Info"] == 'Not watched':
+            icon = '🔴'
+        else:
+            icon = '⚪'
+
+        if st.session_state.show_gallery:   
+            st.write(f"{icon} {film['Title']}")
+        else:
+            st.write(film['Title'])
  
 
         st.markdown('### Actress')
@@ -4035,16 +4082,26 @@ def complex_film(device):
 
             if skor>=90:
                 edited_info = 'Goat'
+                icon = '🟣'
+                color = 'violet'
             elif skor >= 80:
                 edited_info = 'Great'
+                icon = '🔵'
+                color = 'blue'
             elif skor >= 50:
                 edited_info = 'Decent'
+                icon = '🟢'
+                color = 'green'
             elif skor > 0:
                 edited_info = 'Bad'
+                icon = '🟠'
+                color = 'orange'
             else:
                 edited_info = 'Not Watched'
+                icon = '🔴'
+                color = 'red'
 
-            st.write(edited_info)
+            st.write(f':{color}-background[:{color}[{icon} {edited_info}]]')
             st.button('✨', type=st.session_state.a_button, on_click=set_a_button_type, width='stretch')
             
             if edited_info == 'Decent' or edited_info == 'Goat' or edited_info == 'Bad' or edited_info == 'Great':
@@ -4156,12 +4213,15 @@ def complex_film(device):
 
                     st.session_state.simple_edit = False
                     st.session_state.first_load_a = True
+                    st.session_state.rating_film = False
                     st.toast('✅ Edit saved successfully!')
                     time.sleep(.5)
                     st.rerun()
                 if st.button('❌ Cancel Edit', width='stretch'):
                     st.session_state.simple_edit = False
                     st.session_state.first_load_a = True
+                    st.session_state.rating_film = False
+
                     st.toast('❌ Close View Mode!')
                     time.sleep(.5)
                     st.rerun()
@@ -4187,62 +4247,60 @@ def complex_film(device):
             st.markdown(f"### ✏️ Editing: {film['Code']}")
 
             if st.session_state.show_gallery:
+                if 'prev_pic' not in st.session_state:  
+                    st.session_state.prev_pic = 0
+                
+                pics = [film['Picture']]
                 if film['Preview Picture'] != 'No Picture' and film['Preview Picture'] != '--':
-                    if 'prev_pic' not in st.session_state:  
-                        st.session_state.prev_pic = 0
-                    
-                    pics = [film['Picture']]
                     pics.extend(film['Preview Picture'].split(', '))
-                    count = len(pics)
+                count = len(pics)
 
-                    st.markdown(
-                        """
-                        <style>
-                        div[data-testid="stVerticalBlock"] { padding-top: 0rem; padding-bottom: 0rem; }
+                st.markdown(
+                    """
+                    <style>
+                    div[data-testid="stVerticalBlock"] { padding-top: 0rem; padding-bottom: 0rem; }
 
-                        .img-fit {
-                            margin-top: -13px; 
-                            padding-top: 0; 
-                            display: flex;             /* gunakan flexbox */
-                            justify-content: center;   /* horizontal center */
-                            align-items: center;       /* vertical center jika container tinggi ditentukan */
-                            background-color: #ffffff;
-                            border-radius: 5px;
-                            margin-bottom: 15px;
-                        }
+                    .img-fit {
+                        margin-top: -13px; 
+                        padding-top: 0; 
+                        display: flex;             /* gunakan flexbox */
+                        justify-content: center;   /* horizontal center */
+                        align-items: center;       /* vertical center jika container tinggi ditentukan */
+                        background-color: #ffffff;
+                        border-radius: 5px;
+                        margin-bottom: 15px;
+                    }
 
-                        .img-fit img {
-                            max-width: 100%;
-                            height: 350px;
-                            width: auto;
-                            object-fit: contain;
-                            display: none;  /* default hidden semua gambar */
-                        }
+                    .img-fit img {
+                        max-width: 100%;
+                        height: 350px;
+                        width: auto;
+                        object-fit: contain;
+                        display: none;  /* default hidden semua gambar */
+                    }
 
-                        .img-fit img.active {
-                            display: block; /* hanya gambar active yang terlihat */
-                        }
-                        </style>
-                        """,
-                        unsafe_allow_html=True
-                    )
+                    .img-fit img.active {
+                        display: block; /* hanya gambar active yang terlihat */
+                    }
+                    </style>
+                    """,
+                    unsafe_allow_html=True
+                )
 
-                    # HTML untuk semua gambar, preload semuanya
-                    img_html = '<div class="img-fit">'
-                    for i, pic in enumerate(pics):
-                        active_class = 'active' if i == st.session_state.prev_pic else ''
-                        img_html += f'<img src="{pic}" class="{active_class}" id="img_{i}">'
-                    img_html += '</div>'
+                # HTML untuk semua gambar, preload semuanya
+                img_html = '<div class="img-fit">'
+                for i, pic in enumerate(pics):
+                    active_class = 'active' if i == st.session_state.prev_pic else ''
+                    img_html += f'<img src="{pic}" class="{active_class}" id="img_{i}">'
+                img_html += '</div>'
 
-                    st.markdown(img_html, unsafe_allow_html=True)
+                st.markdown(img_html, unsafe_allow_html=True)
 
 
-                    with st.container(horizontal=True):
-                        # Tombol navigasi
-                        st.button('⬅️ Previous', disabled=(st.session_state.prev_pic == 0), args=(st.session_state.prev_pic - 1,count), on_click=set_prev_pic, width='stretch')
-                        st.button('➡️ Next', disabled=(st.session_state.prev_pic == count-1), args=(st.session_state.prev_pic + 1,count), on_click=set_prev_pic, width='stretch')
-                else:
-                    st.warning('Picture Unavailable')
+                with st.container(horizontal=True):
+                    # Tombol navigasi
+                    st.button('⬅️ Previous', disabled=(st.session_state.prev_pic == 0), args=(st.session_state.prev_pic - 1,count), on_click=set_prev_pic, width='stretch')
+                    st.button('➡️ Next', disabled=(st.session_state.prev_pic == count-1), args=(st.session_state.prev_pic + 1,count), on_click=set_prev_pic, width='stretch')
             else:
                 st.image(film['Picture'], width=250)
 
@@ -4322,8 +4380,51 @@ def complex_film(device):
                 edited_status = 0
             edited_release_date = edited_release_date.strftime('%d/%m/%Y')
 
-        edited_info = st.selectbox('Info', options=INFO_OPTS, index= info_index)
-        edited_info = edited_info.split(' ',1)[1]
+        
+        st.markdown(f'### Score')
+        parsed = parse_score(film['Score'])
+        if parsed:
+            scene, story, acting = parsed
+            edited_scene = st.slider("🎬 Scene", 0, 100, int(scene), key='edited_scene')
+            edited_story = st.slider("📝 Story", 0, 100, int(story), key='edited_story')
+            edited_acting = st.slider("👩‍🎤 Acting", 0, 100, int(acting), key='edited_acting')
+            edited_value = f'{edited_scene}/{edited_story}/{edited_acting}'
+            skor = hitung_skor(edited_acting, edited_scene, edited_story)
+            if skor>=90:
+                edited_info = 'Goat'
+            elif skor >= 80:
+                edited_info = 'Great'
+            elif skor >= 50:
+                edited_info = 'Decent'
+            elif skor > 0:
+                edited_info = 'Bad'
+            else:
+                edited_info = 'Not Watched'
+
+        if skor>=90:
+            edited_info = 'Goat'
+            icon = '🟣'
+            color = 'violet'
+        elif skor >= 80:
+            edited_info = 'Great'
+            icon = '🔵'
+            color = 'blue'
+        elif skor >= 50:
+            edited_info = 'Decent'
+            icon = '🟢'
+            color = 'green'
+        elif skor > 0:
+            edited_info = 'Bad'
+            icon = '🟠'
+            color = 'orange'
+        else:
+            edited_info = 'Not Watched'
+            icon = '🔴'
+            color = 'red'
+
+        with st.container(horizontal=True, vertical_alignment='bottom'):
+            st.markdown('### Status')
+            st.write(f':{color}-background[:{color}[{icon} {edited_info}]]')
 
         if edited_info == 'Decent' or edited_info == 'Goat' or edited_info == 'Bad' or edited_info == 'Great':
             if 'Not Listed' not in selected_actress and 'Many' not in selected_actress:
@@ -4476,7 +4577,8 @@ def complex_film(device):
                     edited_status,
                     edited_link,
                     film['Preview Picture'],
-                    edited_a
+                    edited_a,
+                    edited_value
                 ]
 
                 if edited_info != 'Not Watched':
@@ -4492,6 +4594,9 @@ def complex_film(device):
 
                 st.session_state.film_df = values_handling(df,'film')
                 st.session_state.editing_film_index = None
+                st.session_state.simple_edit = False
+                st.session_state.rating_film = False
+
                 st.toast("✅ Data Edited Successfully!")
                 film_worksheet().update(f"A{row}:L{row}", [new_values])
                 time.sleep(.5)
@@ -4500,6 +4605,8 @@ def complex_film(device):
             if st.button('❌ Close Edit', width='stretch'):
                 st.session_state.editing_film_index = None
                 st.session_state.simple_edit = False
+                st.session_state.rating_film = False
+
                 st.toast('❌ Close Edit Mode!')
                 time.sleep(.5)
                 st.rerun()
@@ -4929,8 +5036,66 @@ def complex_film(device):
                                 else:
                                     st.warning('No Tags selectec above')
                             st.button('Reset', width='stretch', key='tags_reset_btn')
-                        
-                        if st.button('Set', width='stretch'):
+
+                        with st.expander('Add Actress', width='stretch'):
+                            file_upload = st.radio('Upload', options=['Offline', 'Online'], horizontal=True)
+                            if file_upload == 'Offline':
+                                new_act_pic = st.file_uploader("Image", type=['png', 'jpg', 'jpeg', 'webp'])
+                            else:
+                                new_act_pic = st.text_input("Image", placeholder='Actress picture link...')
+
+                            if new_act_pic and new_act_pic != '':
+                                st.image(new_act_pic, width=80)
+
+                            new_name = st.text_input("Name (Alphabet):red[*]", placeholder="Enter name in alphabet")
+                            new_kanji = st.text_input("Name (Kanji):red[*]", placeholder="Enter name in kanji")
+
+                            if st.button('💾 Add Actress', width='stretch'):
+                                if new_name != '' and new_kanji != '':
+                                    if file_upload == 'Offline' and new_act_pic:
+                                        join_name = new_name
+                                        clean_name = re.sub(r'[^\w]', '', join_name)
+                                        clean_name = "N" + clean_name
+                                        picture_url = upload_to_database(new_act_pic, clean_name)
+                                    else:
+                                        picture_url = st.secrets.indicators.PLACEHOLDER_IMG
+
+                                    new_row = [
+                                        'Not Checked',
+                                        picture_url,
+                                        new_name,
+                                        new_kanji,
+                                        '?',
+                                        '?',
+                                        '?',
+                                        '?',
+                                        '? cm',
+                                        '--',
+                                        '?',
+                                        '?',
+                                        '?',
+                                        'Active',
+                                        '--'
+                                    ]
+
+                                    actress_df = st.session_state.actress_df
+
+                                    if new_kanji in actress_df['Name (Kanji)'].values:
+                                        st.warning(f"⚠️ Aktris '{new_kanji}' sudah ada di database!")
+                                        st.stop()
+                                    else:
+                                        new_row_df = pd.DataFrame([new_row], columns=actress_df.columns)
+                                        
+                                        actress_df = pd.concat([actress_df, new_row_df], ignore_index=True)   
+                                        st.session_state.actress_df = values_handling(actress_df,'actress')  # Update session state
+                                        actress_worksheet().append_row(new_row)
+                                        st.toast('✅ Data Added Successfully!')
+                                        time.sleep(.5)
+                                        st.rerun()
+                                else:
+                                    st.error('Fill mandatory fields first! (*)') # Error disini
+
+                        if st.button('Cancel', width='stretch'):
                             st.rerun()
 
                     features(tag_df)
