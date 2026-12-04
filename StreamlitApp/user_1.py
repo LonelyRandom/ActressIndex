@@ -1335,7 +1335,7 @@ def reset_calender_page():
     st.session_state.calender_page = 1
 
 def set_calender_flag(index):
-    edit_flag = st.session_state.get(f'{index}_radio')
+    edit_flag = st.session_state.get(f'{index}_pills')
     
     if edit_flag == '🟢 P':
         edit_flag = 'Pass'
@@ -1773,13 +1773,13 @@ def display_film_calender(df):
                     real_index = rows_to_display.index[i]
 
                     if film['Flag'] == 'Not Checked':
-                        flag_idx = 2
+                        flag_idx = '⚪️ ?'
                     elif film['Flag'] == 'Drop':
-                        flag_idx = 1
+                        flag_idx = '🔴 D'
                     elif film['Flag'] == 'Unsure':
-                        flag_idx = 3
+                        flag_idx = '🟡 U'
                     else:
-                        flag_idx = 0
+                        flag_idx = '🟢 P'
                     if 'null' in film['Picture']:
                         url = st.secrets.indicators.PLACEHOLDER_IMG_POSTER
                     else:
@@ -1790,7 +1790,34 @@ def display_film_calender(df):
                         st.toggle('✨', key=f'{real_index}_a_toggle', value=film['A-Detector'], on_change=set_calender_a, args=(real_index,))
                         st.toggle('🆕', key=f'{real_index}_debut_toggle', value=film['is_Debut'], on_change=set_calender_debut, args=(real_index,))
                         st.toggle('👁️', key=f'{real_index}_wtw_toggle', value=film['is_WantToWatch'], on_change=set_calender_wtw, args=(real_index,))
-                    st.radio('Flag', options=['🟢 P','🔴 D','⚪️ ?', '🟡 U'], index=flag_idx, key=f'{real_index}_radio', horizontal=True, on_change=set_calender_flag, args=(real_index,))
+                    # st.radio('Flag', options=['🟢 P','🔴 D','⚪️ ?', '🟡 U'], index=flag_idx, key=f'{real_index}_radio', horizontal=True, on_change=set_calender_flag, args=(real_index,))
+                    st.pills('Flag', options=['🟢 P','🔴 D','⚪️ ?', '🟡 U'], default=flag_idx, key=f'{real_index}_pills', on_change=set_calender_flag, args=(real_index,))
+                    st.markdown("""
+                    <style>
+                    [class*="st-key-"][class*="_pills"] button {
+                        min-width: 80px;
+                        justify-content: center;
+
+                        /* state terpilih, warna sesuai urutan opsi */
+                        [class*="st-key-"][class*="_pills"] button[data-variant="pills"][data-selected="true"]:nth-child(1) {
+                            border-color: #2ecc71 !important;
+                            background-color: rgba(46, 204, 113, 0.15) !important;
+                        }
+                        [class*="st-key-"][class*="_pills"] button[data-variant="pills"][data-selected="true"]:nth-child(2) {
+                            border-color: #e74c3c !important;
+                            background-color: rgba(231, 76, 60, 0.15) !important;
+                        }
+                        [class*="st-key-"][class*="_pills"] button[data-variant="pills"][data-selected="true"]:nth-child(3) {
+                            border-color: #9e9e9e !important;
+                            background-color: rgba(158, 158, 158, 0.15) !important;
+                        }
+                        [class*="st-key-"][class*="_pills"] button[data-variant="pills"][data-selected="true"]:nth-child(4) {
+                            border-color: #f1c40f !important;
+                            background-color: rgba(241, 196, 15, 0.15) !important;
+                        }
+                    }
+                    </style>
+                    """, unsafe_allow_html=True)
                     st.link_button('Preview', film['Link'], width='stretch', type='primary')
                     st.markdown('---')
         st.markdown('---')
@@ -3328,8 +3355,6 @@ def display_scrap_manual():
                     st.toast("✅ Scrap Saved Successfully!")
                     time.sleep(.5)
                     st.rerun()
-            
-
 
 def set_tags():
     tag_bar = st.session_state.tag_bar
