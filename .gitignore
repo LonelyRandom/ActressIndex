@@ -10,6 +10,9 @@ coba_scrapping.py
 venv/
 complex_user.py
 before.py
+data/
+user1/
+t1.py
 
 # Streamlit secrets
 secrets.toml

@@ -12,6 +12,7 @@ from google.oauth2.service_account import Credentials
 from st_copy import copy_button
 from bs4 import BeautifulSoup
 from streamlit_float import *
+import html
 
 # ---------- Pengaturan skor ----------
 SIZE = 100
@@ -3456,6 +3457,32 @@ def complex_home():
     </style>
     """, unsafe_allow_html=True)
 
+def esc(x) -> str:
+    return html.escape(str(x))
+
+def _badge(text, c):
+    return ('<span style="display:inline-flex;align-items:center;gap:4px;padding:2px 9px;'
+            f'border-radius:6px;font-weight:500;color:{c};background:{c}26;">{text}</span>')
+
+def info_row(label, nilai, icon=None, color=None, star=False):
+    BADGE_COLORS = {
+        'red': '#ff4b4b', 'orange': '#ff8c00', 'yellow': '#e6b800',
+        'green': '#21c354', 'blue': '#1c83e1', 'violet': '#a259ff',
+        'gray': '#808495', 'grey': '#808495',
+    }
+    if color:
+        c = BADGE_COLORS.get(str(color).lower(), '#808495')
+        badges = _badge(f'{icon + " " if icon else ""}{esc(nilai)}', c)
+        if star:
+            badges += _badge('⭐', BADGE_COLORS['yellow'])
+        value_html = f'<div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;">{badges}</div>'
+    else:
+        value_html = esc(nilai)
+
+    return ('<div style="display:flex;gap:12px;padding:7px 0;'
+            'border-bottom:1px solid rgba(128,128,128,.18);font-size:13px;">'
+            f'<span style="flex:0 0 80px;opacity:.6;">{label}</span>'
+            f'<span style="flex:1;min-width:0;font-weight:500;text-align:left;word-break:break-word;">{value_html}</span></div>')
 
 def complex_film(device):
     # Inisialisasi variabel kontrol
@@ -3579,6 +3606,7 @@ def complex_film(device):
             if 'prev_pic' not in st.session_state:  
                 st.session_state.prev_pic = 0
 
+
             pics = [film['Picture']]
             if film['Preview Picture'] != 'No Picture' and film['Preview Picture'] != '--':
                 pics.extend(film['Preview Picture'].split(', '))
@@ -3637,8 +3665,7 @@ def complex_film(device):
         with st.container(horizontal_alignment='center'):
             st.toggle('Gallery', on_change=reset_pic, key='show_gallery')
 
-        with st.container(horizontal=True):
-            st.markdown('### Title')
+        with st.container(horizontal=True, horizontal_alignment='center', width='stretch'):
             if st.session_state.show_gallery:
                 if not st.session_state.simple_edit:
                     a_options = {
@@ -3786,26 +3813,39 @@ def complex_film(device):
                             st.toast(f'🧹📥👁️ {film["Code"]} tags removed!')
                             time.sleep(.5)
                             st.rerun()
-                    
-        if film["Info"] == 'Goat':
-            icon = '🟣'
-        elif film["Info"] == 'Great':
-            icon = '🔵'
-        elif film["Info"] == 'Decent':
-            icon = '🟢'
-        elif film["Info"] == 'Bad':
-            icon = '🟠'
-        elif film["Info"] == 'Not watched':
-            icon = '🔴'
-        else:
-            icon = '⚪'
 
-        if st.session_state.show_gallery:   
-            st.write(f"{icon} {film['Title']}")
+        if film['Release Date'] != '?':
+            release_date_text = datetime.strptime(film['Release Date'], '%d/%m/%Y').strftime("%b, %d %Y")
         else:
-            st.write(film['Title'])
- 
+            release_date_text = '?'
 
+        st.markdown(info_row('', ''), unsafe_allow_html=True)
+        st.markdown(info_row('Title', film['Title']), unsafe_allow_html=True)
+        st.markdown(info_row('Release Date', release_date_text), unsafe_allow_html=True)
+
+        icons = ''
+        colors = ''
+        if film['Info'] == 'Goat':
+            icons = '🟣'
+            colors = 'violet'
+        elif film['Info'] == 'Decent':
+            icons = '🟢'
+            colors = 'green'
+        elif film['Info'] == 'Great':
+            icons = '🔵'
+            colors = 'blue'
+        elif film['Info'] == 'Bad':
+            icons = '🟠'
+            colors = 'orange'
+        else:
+            icons = '🔴'
+            colors = 'red'
+
+        st.markdown(
+            info_row('Status', film['Info'], icon=icons, color=colors,
+                    star=film['A-Detector'] == 1),
+            unsafe_allow_html=True
+        )
         st.markdown('### Actress')
         if st.session_state.simple_edit:
             selected_actress = st.multiselect(
@@ -3878,7 +3918,25 @@ def complex_film(device):
                 is_center = 'center'
             else:
                 is_center = 'left'
-            with st.container(horizontal=True, horizontal_alignment=is_center):
+
+            st.markdown(f"""
+                <style>
+                [class*="st-key-actress_scroll"] {{
+                    flex-wrap: nowrap !important;
+                    overflow-x: auto !important;
+                    overflow-y: hidden;
+                    justify-content: {'safe center' if is_center == 'center' else 'flex-start'} !important;
+                    padding-bottom: 6px;
+                    scrollbar-width: thin;
+                }}
+                [class*="st-key-actress_scroll"] > * {{
+                    flex: 0 0 auto !important;
+                }}
+                </style>
+                </style>
+            """, unsafe_allow_html=True)
+
+            with st.container(horizontal=True, horizontal_alignment=is_center, key=f'actress_scroll_{st.session_state.filtered_data_position}'):
                 if not matching_actresses.empty:
                     for idx in matching_actresses.index:
                         actress_name = matching_actresses['Name (Alphabet)'][idx]
@@ -4012,16 +4070,7 @@ def complex_film(device):
                             st.session_state.scroll_to_top = True
                             st.rerun()
 
-        if film['Release Date'] != '?':
-            release_date_text = datetime.strptime(film['Release Date'], '%d/%m/%Y').strftime("%b, %d %Y")
-        else:
-            release_date_text = '?'
-        
-        st.markdown('### Release Date')
-        st.write(release_date_text)
-
         st.markdown('### Score')
-
         parsed = parse_score(film['Score'])
         if parsed:
             scene, story, acting = parsed
@@ -4064,7 +4113,22 @@ def complex_film(device):
             else:
                 skor = hitung_skor(acting, scene, story)
                 if st.session_state.show_gallery:
-                    with st.container(horizontal=True):
+                    st.markdown("""
+                        <style>
+                        .st-key-rating_row {
+                            align-items: stretch !important;
+                        }
+                        .st-key-rating_row > div {
+                            display: flex;
+                        }
+                        .st-key-rating_row .stButton,
+                        .st-key-rating_row .stButton > button {
+                            height: 100% !important;
+                        }
+                        </style>
+                    """, unsafe_allow_html=True)
+
+                    with st.container(horizontal=True, key='rating_row'):
                         rating_card(skor, scene, story, acting)
                         if st.button('✏️', key='rating_edit'):
                             st.session_state.rating_film = True
@@ -4093,7 +4157,6 @@ def complex_film(device):
             icons = '🔴'
             colors = 'red'
 
-        st.markdown('### Status')
         if st.session_state.simple_edit:
             if 'a_button' not in st.session_state:
                 st.session_state.a_button = None
@@ -4142,12 +4205,6 @@ def complex_film(device):
                                 st.image(actress_df['Picture'].iloc[i],width=80)
                             with st.container():
                                 new_review.append((i,st.selectbox(f'Review "{actress_df["Name (Alphabet)"].iloc[i]}"', options=REVIEW_OPTS, index=review_index, key=f'review_actress_{i}')))
-            
-        else: 
-            with st.container(horizontal=True):   
-                st.badge(label=film['Info'], icon=icons, color=colors)
-                if film['A-Detector'] == 1:
-                    st.badge(label='', icon='⭐', color='yellow')
         
         st.markdown('### Tags')
         if st.session_state.simple_edit:
@@ -4920,6 +4977,12 @@ def complex_film(device):
                 if 'del_index' not in st.session_state:
                     st.session_state.del_index = []
                 st.session_state.del_index = []
+
+            if st.toggle('Actress > 3', key='more_three'):
+                mask = df['Actress Name'].fillna('').str.split(',').apply(
+                    lambda lst: len([n for n in lst if n.strip()]) > 3
+                )
+                lebih_dari_3 = df[mask]
     
     st.markdown(
         """
@@ -5146,8 +5209,11 @@ def complex_film(device):
     if st.session_state.first_load_film:
         st.session_state.scroll_to_top = True
         st.session_state.first_load_film = False
-    
-    filtered_df = df.copy()
+
+    if st.session_state.more_three:
+        filtered_df = lebih_dari_3
+    else:
+        filtered_df = df.copy()
     filtered_df = filtered_df.sort_values(by='Code', ascending=True)
 
     if st.session_state.film_layout not in 'Calendar':
@@ -6025,7 +6091,7 @@ def complex_actress(device):
                 else:
                     img_width = 127
                     img_height = 181
-                with st.expander(f"### ✅ Watched Movies - :green[({len(film_watched_df)})]"):
+                with st.expander(f"✅ Watched Movies - :green[({len(film_watched_df)})]"):
                     with st.container(horizontal=True):
                         for idx in range(len(film_watched_df)):
                             if film_watched_df['Info'].iloc[idx] == 'Goat':
@@ -6085,7 +6151,7 @@ def complex_actress(device):
                                     st.toast(f'👆 {film_watched_df["Code"].iloc[idx]} Clicked!')
                                     time.sleep(.5)
                                     st.rerun()
-                with st.expander(f"### ❌ Unwatched Movies - :red[({len(film_not_watched_df)})]"):
+                with st.expander(f"❌ Unwatched Movies - :red[({len(film_not_watched_df)})]"):
                     with st.container(horizontal=True):
                         for idx in range(len(film_not_watched_df)):
                             if film_not_watched_df['Release Date'].iloc[idx] == '?':
@@ -6802,23 +6868,11 @@ def complex_actress(device):
             return 'home'
         if st.button('💻', width='content'):
             st.session_state.scrap_dialog = True
-        if st.button('👁️ Display', width='content'):
-            @st.dialog('Display Settings', width='small') #viewmode
-            def display_setting():
-                layout_index = ["Gallery", "Detailed"].index(st.session_state.display_actress) if st.session_state.display_actress in ["Gallery", "Detailed"] else 0
-                with st.container(horizontal=True):
-                    st.session_state.display_actress = st.radio(
-                        "View Mode",
-                        ["Gallery", "Detailed"],
-                        key='display_mode_radio',
-                        index=layout_index,
-                        horizontal=True
-                    )
-                if st.button('Set', width='stretch'):
-                    st.rerun()
-            
-            display_setting()   
-    
+        display_button = st.menu_button('👁️ Display', options=["Gallery", "Detailed"], width='content')
+        if display_button:
+            st.session_state.display_actress = display_button
+            st.rerun()
+        
     actress_navbar.float("top: 50px;z-index: 999990;")
 
     if st.session_state.scrap_dialog:
