@@ -3151,6 +3151,11 @@ def display_scrap_manual():
         if fill_type == 'Japanese':
             if 'fill_scrap' not in st.session_state:
                 st.session_state.fill_scrap = []
+            if 'edit_data_scrap' not in st.session_state:
+                st.session_state.edit_data_scrap = False
+
+            def change_edit_scrap():
+                st.session_state.edit_data_scrap = not st.session_state.edit_data_scrap
 
             actress_list = []
             st.session_state.actress_new = []
@@ -3175,7 +3180,7 @@ def display_scrap_manual():
 
             # --- Actress (出演女優) ---
             actresses = []
-            dt_act = soup.find("dt", id="actresses")
+            dt_act = soup.find("dt", id=re.compile(r"^actress(es)?$"))
             if dt_act:
                 dd_act = dt_act.find_next_sibling("dd")
                 if dd_act:
@@ -3261,7 +3266,6 @@ def display_scrap_manual():
                     st.divider()
 
                     st.write(f'Actress in database : **{code_match_df["Actress Name"]}**')
-
                     for actress in actresses:
                         name_alpha = actress['romaji']
                         check_kanji = actress['name'].replace('（',' ').replace('）','').split(' ')
@@ -3289,6 +3293,45 @@ def display_scrap_manual():
                                 'picture' : actress['image'] if actress['image'] else st.secrets.indicators.PLACEHOLDER_IMG
                             })
                             st.session_state.fill_scrap.append(database_name)
+
+                    st.divider()
+                    if "actresses" not in st.session_state:
+                        st.session_state.actresses = actresses
+                    with st.expander('New Actress Data'):
+                        @st.fragment
+                        def actress_data_func():
+                            data = st.session_state.actress_new
+
+                            if not st.session_state.edit_data_scrap:
+                                st.write(data)
+                                st.button('✏️ Edit data', width='stretch', on_click=change_edit_scrap)
+                            else:
+                                with st.form("form_edit_actresses"):
+                                    for i, actress in enumerate(data):
+                                        with st.container(horizontal=True):
+                                            with st.container():
+                                                if actress.get("image"):
+                                                    st.image(actress["image"], width=60)
+                                            with st.container():
+                                                st.text_input("Nama (kanji)", value=actress["name"], key=f"act_name_{i}")
+                                                st.text_input("Romaji", value=actress["romaji"] or "", key=f"act_romaji_{i}")
+
+                                    col_save, col_cancel = st.columns(2)
+                                    save_clicked = col_save.form_submit_button("💾 Simpan", width="stretch", type="primary")
+                                    cancel_clicked = col_cancel.form_submit_button("❌ Cancel Edit Data", width="stretch")
+
+                                # di luar `with st.form`, tapi masih di dalam else
+                                if save_clicked:
+                                    for i, actress in enumerate(st.session_state.actresses):
+                                        actress["name"] = st.session_state[f"act_name_{i}"].strip()
+                                        actress["romaji"] = st.session_state[f"act_romaji_{i}"].strip()
+                                    st.session_state.edit_data_scrap = False
+                                    st.rerun(scope="fragment")
+                                elif cancel_clicked:
+                                    st.session_state.edit_data_scrap = False
+                                    st.rerun(scope="fragment")
+
+                        actress_data_func()                          
 
                 except Exception as e:
                     st.warning('Film not found in database!', e)
