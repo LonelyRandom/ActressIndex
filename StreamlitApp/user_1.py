@@ -2994,20 +2994,21 @@ def display_scrap_manual():
 
                     st.markdown("## Picture")
                     new_pic = st.text_input('New Pic Url', width='stretch', placeholder='Input pic url...')
-                    with st.container(horizontal_alignment='center'):
-                        if new_pic != '':
-                            st.image(new_pic, width=120)
-                        elif data['JP'] in actress_df['Name (Kanji)'].values:
-                            new_pic = match_data['Picture'].iloc[0]
-                            st.image(match_data['Picture'].iloc[0], width=120)
-                        else:
-                            new_pic = st.secrets.indicators.PLACEHOLDER_IMG
-                            st.image(new_pic, width=120)
 
                     if data['JP'] in actress_df['Name (Kanji)'].values:
                         st.write(':blue-background[ℹ️ Actress found in database!]')
                         match_data = actress_df.loc[actress_df['Name (Kanji)'] == data['JP']]
                         idx = match_data.index
+
+                        with st.container(horizontal_alignment='center'):
+                            if new_pic != '':
+                                st.image(new_pic, width=120)
+                            elif data['JP'] in actress_df['Name (Kanji)'].values:
+                                new_pic = match_data['Picture'].iloc[0]
+                                st.image(match_data['Picture'].iloc[0], width=120)
+                            else:
+                                new_pic = st.secrets.indicators.PLACEHOLDER_IMG
+                                st.image(new_pic, width=120)
 
                         if match_data['Retire Date'].iloc[0] != '?' and debut != '?':
                             retire = datetime.strptime(match_data['Retire Date'].iloc[0], "%d/%m/%Y")
@@ -5153,6 +5154,8 @@ def complex_film(device):
                             st.button('Reset', width='stretch', key='tags_reset_btn')
 
                         with st.expander('Add Actress', width='stretch'):
+                            actress_df = st.session_state.actress_df
+                            st.selectbox('Check Actress:', options=sorted(actress_df.loc[~actress_df['Name (Alphabet)'].isin(['Many', 'Not Listed']), 'Name (Alphabet)'].dropna().unique().tolist()))
                             file_upload = st.radio('Upload', options=['Offline', 'Online'], horizontal=True)
                             if file_upload == 'Offline':
                                 new_act_pic = st.file_uploader("Image", type=['png', 'jpg', 'jpeg', 'webp'])
@@ -5172,6 +5175,8 @@ def complex_film(device):
                                         clean_name = re.sub(r'[^\w]', '', join_name)
                                         clean_name = "N" + clean_name
                                         picture_url = upload_to_database(new_act_pic, clean_name)
+                                    elif file_upload == 'Online' and new_act_pic != '':
+                                        picture_url = new_act_pic
                                     else:
                                         picture_url = st.secrets.indicators.PLACEHOLDER_IMG
 
@@ -5193,7 +5198,6 @@ def complex_film(device):
                                         '--'
                                     ]
 
-                                    actress_df = st.session_state.actress_df
 
                                     if new_kanji in actress_df['Name (Kanji)'].values:
                                         st.warning(f"⚠️ Aktris '{new_kanji}' sudah ada di database!")
@@ -5209,6 +5213,7 @@ def complex_film(device):
                                         st.rerun()
                                 else:
                                     st.error('Fill mandatory fields first! (*)') # Error disini
+
 
                         if st.button('Cancel', width='stretch'):
                             st.rerun()
