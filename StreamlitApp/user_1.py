@@ -4138,24 +4138,6 @@ def complex_film(device):
 
         else:
             st.caption('No score yet')
-        
-        icons = ''
-        colors = ''
-        if film['Info'] == 'Goat':
-            icons = '🟣'
-            colors = 'violet'
-        elif film['Info'] == 'Decent':
-            icons = '🟢'
-            colors = 'green'
-        elif film['Info'] == 'Great':
-            icons = '🔵'
-            colors = 'blue'
-        elif film['Info'] == 'Bad':
-            icons = '🟠'
-            colors = 'orange'
-        else:
-            icons = '🔴'
-            colors = 'red'
 
         if st.session_state.simple_edit:
             if 'a_button' not in st.session_state:
@@ -4192,19 +4174,21 @@ def complex_film(device):
             st.write(f':{color}-background[:{color}[{icon} {edited_info}]]')
             st.button('✨', type=st.session_state.a_button, on_click=set_a_button_type, width='stretch')
             
-            if edited_info == 'Decent' or edited_info == 'Goat' or edited_info == 'Bad' or edited_info == 'Great':
-                if 'Not Listed' not in selected_actress and 'Many' not in selected_actress:
-                    new_review = []
-                    actress_list = selected_actress
-                    matching_actresses = actress_df[actress_df['Name (Alphabet)'].isin(actress_list)]
+            if edited_info != 'Not Watched':
+                new_review = []
+                actress_list = [
+                    a for a in selected_actress
+                    if a.strip().lower() not in ['Many', 'Not Listed']
+                ]
+                matching_actresses = actress_df[actress_df['Name (Alphabet)'].isin(actress_list)]
 
-                    for i in matching_actresses.index:
-                        review_index = REVIEW_OPTS.index(actress_df['Review'].iloc[i]) if actress_df['Review'].iloc[i] in REVIEW_OPTS else 0
-                        with st.container(horizontal=True):
-                            with st.container(width=80):
-                                st.image(actress_df['Picture'].iloc[i],width=80)
-                            with st.container():
-                                new_review.append((i,st.selectbox(f'Review "{actress_df["Name (Alphabet)"].iloc[i]}"', options=REVIEW_OPTS, index=review_index, key=f'review_actress_{i}')))
+                for i in matching_actresses.index:
+                    review_index = REVIEW_OPTS.index(actress_df['Review'].iloc[i]) if actress_df['Review'].iloc[i] in REVIEW_OPTS else 0
+                    with st.container(horizontal=True):
+                        with st.container(width=80):
+                            st.image(actress_df['Picture'].iloc[i],width=80)
+                        with st.container():
+                            new_review.append((i,st.selectbox(f'Review "{actress_df["Name (Alphabet)"].iloc[i]}"', options=REVIEW_OPTS, index=review_index, key=f'review_actress_{i}')))
         
         st.markdown('### Tags')
         if st.session_state.simple_edit:
@@ -4964,6 +4948,11 @@ def complex_film(device):
             with st.container(horizontal=True):
                 st.toggle('💯', value=st.session_state.show_score, on_change=set_score_visibility)
                 show_a = st.toggle('✨')
+                if st.toggle('👨‍👩‍👧‍👦', key='more_three'):
+                    mask = df['Actress Name'].fillna('').str.split(',').apply(
+                        lambda lst: len([n for n in lst if n.strip()]) > 3
+                    )
+                    lebih_dari_3 = df[mask]
             if st.session_state.a_pass == st.secrets.indicators.USER_1_DEL_PASS:
                 show_a = False
                 if st.session_state.del_index:
@@ -4978,11 +4967,6 @@ def complex_film(device):
                     st.session_state.del_index = []
                 st.session_state.del_index = []
 
-            if st.toggle('Actress > 3', key='more_three'):
-                mask = df['Actress Name'].fillna('').str.split(',').apply(
-                    lambda lst: len([n for n in lst if n.strip()]) > 3
-                )
-                lebih_dari_3 = df[mask]
     
     st.markdown(
         """
