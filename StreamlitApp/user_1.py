@@ -5242,8 +5242,11 @@ def complex_film(device):
         st.session_state.scroll_to_top = True
         st.session_state.first_load_film = False
 
-    if st.session_state.more_three:
-        filtered_df = lebih_dari_3
+    if st.session_state.film_layout not in 'Calendar':
+        if st.session_state.more_three:
+            filtered_df = lebih_dari_3
+        else:
+            filtered_df = df.copy()
     else:
         filtered_df = df.copy()
     filtered_df = filtered_df.sort_values(by='Code', ascending=True)
@@ -5384,30 +5387,27 @@ def complex_film(device):
         border: 1px solid #EAB308;
     }
                 
-    /* Sidebar jadi overlay satu layar penuh */
-    section[data-testid="stSidebar"] {
-        position: fixed !important;
-        top: 0 !important;
-        left: 0 !important;
-        width: 100vw !important;
-        min-width: 100vw !important;
-        max-width: 100vw !important;
-        height: 100vh !important;
-        z-index: 999999 !important;
-    }
+    @media (max-width: 768px) {
+        section[data-testid="stSidebar"] {
+            position: fixed !important;
+            top: 0 !important;
+            left: 0 !important;
+            width: 100vw !important;
+            min-width: 100vw !important;
+            max-width: 100vw !important;
+            height: 100vh !important;
+            z-index: 999999 !important;
+        }
 
-    /* Isi dalam sidebar juga harus ikut lebar penuh */
-    section[data-testid="stSidebar"] > div {
-        width: 100vw !important;
-    }
+        section[data-testid="stSidebar"] > div {
+            width: 100vw !important;
+        }
 
-    /* Matikan handle resize di desktop */
-    [data-testid="stSidebarResizeHandle"],
-    div[data-testid="stSidebar"] .resize-handle {
-        display: none !important;
+        [data-testid="stSidebarResizeHandle"],
+        div[data-testid="stSidebar"] .resize-handle {
+            display: none !important;
+        }
     }
-
-    </script>
     """, unsafe_allow_html=True)
 
 def complex_actress(device):
@@ -7471,28 +7471,25 @@ def complex_actress(device):
 
     st.markdown("""
     <style>
-       
-    /* Sidebar jadi overlay satu layar penuh */
-    section[data-testid="stSidebar"] {
-        position: fixed !important;
-        top: 0 !important;
-        left: 0 !important;
-        width: 100vw !important;
-        min-width: 100vw !important;
-        max-width: 100vw !important;
-        height: 100vh !important;
-        z-index: 999999 !important;
-    }
+    @media (max-width: 768px) {
+        section[data-testid="stSidebar"] {
+            position: fixed !important;
+            top: 0 !important;
+            left: 0 !important;
+            width: 100vw !important;
+            min-width: 100vw !important;
+            max-width: 100vw !important;
+            height: 100vh !important;
+            z-index: 999999 !important;
+        }
 
-    /* Isi dalam sidebar juga harus ikut lebar penuh */
-    section[data-testid="stSidebar"] > div {
-        width: 100vw !important;
-    }
+        section[data-testid="stSidebar"] > div {
+            width: 100vw !important;
+        }
 
-    /* Matikan handle resize di desktop */
-    [data-testid="stSidebarResizeHandle"],
-    div[data-testid="stSidebar"] .resize-handle {
-        display: none !important;
+        [data-testid="stSidebarResizeHandle"],
+        div[data-testid="stSidebar"] .resize-handle {
+            display: none !important;
+        }
     }
-    </script>
     """, unsafe_allow_html=True)
