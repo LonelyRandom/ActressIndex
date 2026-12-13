@@ -3154,6 +3154,8 @@ def display_scrap_manual():
                 st.session_state.fill_scrap = []
             if 'edit_data_scrap' not in st.session_state:
                 st.session_state.edit_data_scrap = False
+            if 'change_image' not in st.session_state:
+                st.session_state.change_image = []
 
             def change_edit_scrap():
                 st.session_state.edit_data_scrap = not st.session_state.edit_data_scrap
@@ -3198,6 +3200,7 @@ def display_scrap_manual():
 
             if code:
                 st.session_state.fill_scrap = []
+                st.session_state.change_image = []
                 try:
                     code_match_df = df[df['Code'] == code].iloc[0]
                     index = df[df['Code'] == code].index
@@ -3280,7 +3283,14 @@ def display_scrap_manual():
                         if any(n.strip() in KANJI_ACTRESS_OPTS for n in check_kanji):
                             match_actress = actress_df[actress_df['Name (Kanji)'].isin(check_kanji)]
                             st.write(f'- :green[{match_actress["Name (Alphabet)"].iloc[0]} Found in database!]')
-                            st.image(match_actress['Picture'].iloc[0], width=80)
+                            if st.secrets.indicators.PLACEHOLDER_IMG == match_actress['Picture'].iloc[0] and actress['image']:
+                                st.image(actress['image'], width=80)
+                                st.session_state.change_image.append({
+                                    "idx" : match_actress.index[0],
+                                    "pic" : actress['image']
+                                })
+                            else:
+                                st.image(match_actress['Picture'].iloc[0], width=80)
                             st.session_state.fill_scrap.append(match_actress["Name (Alphabet)"].iloc[0])
                         else:
                             st.write(f'- :red[{database_name} Not Found in database!]')
@@ -3332,7 +3342,7 @@ def display_scrap_manual():
                                     st.session_state.edit_data_scrap = False
                                     st.rerun(scope="fragment")
 
-                        actress_data_func()                          
+                        actress_data_func()    
 
                 except Exception as e:
                     st.warning('Film not found in database!', e)
@@ -3372,6 +3382,23 @@ def display_scrap_manual():
                     st.session_state.film_df = values_handling(df,'film')
                     st.session_state.filtered_film_data = st.session_state.filtered_film_data.drop(columns=['release_date','filtered_date'], errors='ignore')
                     st.session_state.filtered_film_data.at[match_df_index, 'Actress Name'] = actress_list
+
+                if st.session_state.change_image:
+                    changes = st.session_state.change_image
+
+                    batch_data = [
+                        {
+                            "range": f"B{int(c['idx']) + 2}",
+                            "values": [[c['pic']]]
+                        }
+                        for c in changes
+                    ]
+
+                    actress_worksheet().batch_update(batch_data)
+
+                    for c in changes:
+                        actress_df.at[c['idx'], 'Picture'] = c['pic']
+                    st.session_state.actress_df = values_handling(df, 'film')
 
                 st.session_state.html_reset = True
                 st.toast("✅ Scrap Saved Successfully!")
